@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Wishlist Maker v8.2</title>
+    <title>Wishlist Maker v9.0</title>
     <link rel="apple-touch-icon" href="https://fav.farm/🛍️">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -215,6 +215,17 @@
         .modal-actions { display: flex; gap: 0.5rem; margin-top: 0.3rem; }
         .modal-actions .btn-add { flex: 1; }
 
+        /* --- Viajes --- */
+        .trip-bar { display: flex; gap: 0.4rem; margin-bottom: 0.45rem; background: var(--surface); padding: 0.4rem; border-radius: 14px; align-items: center; }
+        .trip-bar select { flex: 1; min-width: 0; background: var(--surface2); border: none; color: var(--label); padding: 0.6rem 0.8rem; border-radius: 10px; font-size: 0.9rem; font-weight: 600; outline: none; -webkit-appearance: none; text-overflow: ellipsis; }
+        .trip-bar button { background: transparent; border: none; color: var(--accent); font-weight: 600; font-size: 0.82rem; cursor: pointer; padding: 0.5rem 0.55rem; white-space: nowrap; }
+        .trip-tag { font-size: 0.7rem; color: var(--label2); padding-left: calc(20px + 0.6rem); margin-top: -0.25rem; }
+        .modal-body input, .modal-body select { background: var(--surface2); border: none; padding: 0.7rem 0.8rem; border-radius: 10px; color: var(--label); font-size: 1rem; -webkit-appearance: none; outline: none; min-width: 0; }
+        .trip-bar select, .modal-body select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2398989d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M6 8l4 4 4-4'/></svg>"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 2rem; }
+        .form-group input, .form-group select { min-width: 0; }
+        .btn-danger { background: rgba(255,69,58,0.1); border: none; color: var(--red); font-weight: 700; padding: 0.8rem 1rem; border-radius: 12px; margin-top: 0.4rem; cursor: pointer; }
+        .modal-hint { font-size: 0.75rem; color: var(--label2); line-height: 1.35; }
+
         /* --- Barra de uso de almacenamiento --- */
         .storage-bar-wrap { margin-top: 1.2rem; padding: 0 0.1rem; font-size: 0.65rem; color: var(--label3); }
         .storage-bar-track { background: var(--surface2); height: 5px; border-radius: 3px; overflow: hidden; margin-top: 0.3rem; }
@@ -244,6 +255,12 @@
         </header>
 
         <div class="toast-container" id="toastContainer"></div>
+
+        <div class="trip-bar">
+            <select id="tripSelector" aria-label="Viaje" onchange="changeTrip(this.value)"></select>
+            <button id="btnEditTrip" onclick="openTripModal(activeTrip)">Editar</button>
+            <button onclick="openTripModal(null)">＋ Viaje</button>
+        </div>
 
         <div class="summary-bar" id="summaryBar"></div>
 
@@ -302,6 +319,9 @@
                             <button class="btn-fetch" id="btnFetch" onclick="fetchProductInfo()">Traer datos</button>
                         </div>
                         <div class="fetch-hint" id="fetchHint">Pegá el link y probamos traer título y precio automáticamente.</div>
+
+                        <span class="field-label">Viaje</span>
+                        <select id="itemTrip" onchange="document.getElementById('currency').value = tripCurrency(this.value)"></select>
 
                         <span class="field-label">Producto</span>
                         <input type="text" id="title" placeholder="Ej: Zapatillas Adidas Samba, Cartera...">
@@ -375,6 +395,7 @@
 
         <div class="settings-footer">
             <button class="btn-settings-link" onclick="forceSetupCredentials()">⚙️ Reconfigurar credenciales de la nube</button>
+            <button class="btn-settings-link" onclick="migrateGist()">🔐 Mover mis datos a un Gist nuevo</button>
             <div class="backup-actions">
                 <button class="btn-settings-link" onclick="downloadBackup()">⬇️ Descargar backup (JSON)</button>
                 <button class="btn-settings-link" onclick="document.getElementById('fImportBackup').click()">⬆️ Restaurar backup</button>
@@ -398,6 +419,9 @@
                 <button class="modal-close-btn" onclick="closeEditModal()">✕</button>
             </div>
             <div class="modal-body">
+                <span class="field-label">Viaje</span>
+                <select id="eTrip"></select>
+
                 <span class="field-label">Producto</span>
                 <input type="text" id="eTitle">
 
@@ -428,9 +452,33 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="tripModalOverlay">
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <h2 id="tripModalTitle">Nuevo viaje</h2>
+                <button class="modal-close-btn" onclick="closeTripModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <span class="field-label">Nombre</span>
+                <input type="text" id="tName" placeholder="Ej: Miami 2027">
+                <span class="field-label">Moneda por defecto</span>
+                <select id="tCurrency">
+                    <option value="USD">USD (U$S)</option>
+                    <option value="CLP">CLP ($)</option>
+                    <option value="BRL">BRL (R$)</option>
+                    <option value="ARS">ARS ($ Blue)</option>
+                </select>
+                <div class="modal-hint" id="tHint"></div>
+                <div class="modal-actions">
+                    <button class="btn-add" onclick="saveTripModal()">Guardar viaje</button>
+                    <button class="btn-danger" id="btnDeleteTrip" onclick="deleteTrip()">Borrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let currentUser = localStorage.getItem('wishlist_current_user');
-        let isSyncingLock = false; 
         
         function checkUserOnboarding() {
             if (!currentUser) {
@@ -450,13 +498,163 @@
             localStorage.setItem('wishlist_state_Mariano', localStorage.getItem('wishlist_pro_v6'));
         }
 
-        let state = JSON.parse(localStorage.getItem(`wishlist_state_${currentUser}`)) || {
-            updatedAt: 0,
-            rates: { clp: 950, ars: 1250, brl: 5.60 },
-            ratesUpdatedAt: null,
-            items: []
-        };
-        if(!state.updatedAt) state.updatedAt = 0;
+        // schema 2: los artículos pertenecen a un viaje (item.tripId). Lo anterior a los viajes pasa a "Chile".
+        // No toca updatedAt: el resultado es siempre el mismo, así que cada dispositivo puede migrar por su cuenta.
+        function normalizeState(s) {
+            if(!s.updatedAt) s.updatedAt = 0;
+            if(!Array.isArray(s.items)) s.items = [];
+            if(!Array.isArray(s.trips)) s.trips = [];
+            if(!s.schema) {
+                if(s.items.length > 0) {
+                    if(!s.trips.some(t => t.id === 'trip_chile')) s.trips.push({ id: 'trip_chile', name: 'Chile', currency: 'CLP' });
+                    s.items.forEach(i => { if(i.tripId === undefined) i.tripId = 'trip_chile'; });
+                }
+                s.schema = 2;
+            }
+            return s;
+        }
+
+        function loadState(user, fallbackRates, fallbackRatesAt) {
+            return normalizeState(JSON.parse(localStorage.getItem(`wishlist_state_${user}`)) || {
+                updatedAt: 0,
+                rates: fallbackRates || { clp: 950, ars: 1250, brl: 5.60 },
+                ratesUpdatedAt: fallbackRatesAt || null,
+                items: []
+            });
+        }
+
+        function storeState() {
+            try {
+                localStorage.setItem(`wishlist_state_${currentUser}`, JSON.stringify(state));
+            } catch(e) {
+                toast('⚠️ No hay espacio en este dispositivo para guardar los cambios.', 'error', 6000);
+            }
+        }
+
+        let state = loadState(currentUser);
+
+        // --- Viajes ---
+        // extTrips: viajes de la app Trips (nombre y fecha), leídos del mismo Gist. Acá solo se consultan.
+        let extTrips = JSON.parse(localStorage.getItem('wishlist_ext_trips') || '[]');
+        let activeTrip = localStorage.getItem(`wishlist_trip_${currentUser}`) || 'all';
+        let editingTripId = null;
+
+        function guessCurrency(name) {
+            const n = (name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if(/chile|santiago/.test(n)) return 'CLP';
+            if(/brasil|brazil|\brio\b|floria|recife|maceio|salvador|fortaleza|natal|buzios|foz|porto seguro/.test(n)) return 'BRL';
+            if(/argentina|iguazu|bariloche|mendoza|buenos aires/.test(n)) return 'ARS';
+            return 'USD';
+        }
+
+        function allTrips() {
+            const list = extTrips.map(t => {
+                const own = state.trips.find(o => o.id === t.id);
+                return { id: t.id, name: t.name, start: t.start || '', currency: (own && own.currency) || guessCurrency(t.name), ext: true };
+            }).sort((a, b) => b.start.localeCompare(a.start));
+            state.trips.forEach(t => { if(!list.some(x => x.id === t.id)) list.push({ id: t.id, name: t.name, currency: t.currency || 'USD', ext: false }); });
+            return list;
+        }
+
+        function getTrip(id) { return allTrips().find(t => t.id === id); }
+        function tripCurrency(id) { const t = getTrip(id); return t ? t.currency : 'USD'; }
+        function tripOf(item) { return item.tripId && getTrip(item.tripId) ? item.tripId : ''; }
+
+        // Guarda una copia del viaje de Trips al usarlo, para no perder el nombre si después lo borrás allá.
+        function rememberTrip(id) {
+            const t = getTrip(id);
+            if(t && !state.trips.some(o => o.id === id)) state.trips.push({ id: t.id, name: t.name, currency: t.currency });
+        }
+
+        function itemsInView() {
+            if(activeTrip === 'all') return state.items;
+            return state.items.filter(i => tripOf(i) === (activeTrip === 'none' ? '' : activeTrip));
+        }
+
+        function changeTrip(id) {
+            activeTrip = id;
+            localStorage.setItem(`wishlist_trip_${currentUser}`, id);
+            ['filterCategory', 'filterShop'].forEach(f => { document.getElementById(f).value = ''; });
+            render();
+            const target = id === 'all' || id === 'none' ? '' : id;
+            document.getElementById('itemTrip').value = target;
+            document.getElementById('currency').value = tripCurrency(target);
+        }
+
+        function renderTrips() {
+            const trips = allTrips();
+            if(activeTrip !== 'all' && activeTrip !== 'none' && !trips.some(t => t.id === activeTrip)) activeTrip = 'all';
+            const opts = trips.map(t => `<option value="${escapeHtml(t.id)}">✈️ ${escapeHtml(t.name)}</option>`).join('');
+
+            const selector = document.getElementById('tripSelector');
+            selector.innerHTML = `<option value="all">Todos los viajes</option>${opts}<option value="none">Sin viaje</option>`;
+            selector.value = activeTrip;
+            document.getElementById('btnEditTrip').style.display = activeTrip === 'all' || activeTrip === 'none' ? 'none' : '';
+
+            ['itemTrip', 'eTrip'].forEach(id => {
+                const sel = document.getElementById(id);
+                const first = sel.options.length === 0;
+                const prev = sel.value;
+                sel.innerHTML = `<option value="">Sin viaje</option>${opts}`;
+                if(first && id === 'itemTrip') {
+                    sel.value = activeTrip === 'all' || activeTrip === 'none' ? '' : activeTrip;
+                    document.getElementById('currency').value = tripCurrency(sel.value);
+                } else {
+                    sel.value = trips.some(t => t.id === prev) ? prev : '';
+                }
+            });
+        }
+
+        function openTripModal(id) {
+            const trip = id ? getTrip(id) : null;
+            if(id && !trip) return;
+            editingTripId = id;
+            document.getElementById('tripModalTitle').textContent = trip ? 'Editar viaje' : 'Nuevo viaje';
+            document.getElementById('tName').value = trip ? trip.name : '';
+            document.getElementById('tName').disabled = !!(trip && trip.ext);
+            document.getElementById('tCurrency').value = trip ? trip.currency : 'USD';
+            document.getElementById('btnDeleteTrip').style.display = trip && !trip.ext ? '' : 'none';
+            document.getElementById('tHint').textContent = trip && trip.ext
+                ? 'Este viaje viene de TripPulse. El nombre se cambia allá.'
+                : 'Los viajes que cargás en TripPulse aparecen solos en la lista.';
+            document.getElementById('tripModalOverlay').classList.add('open');
+        }
+
+        function closeTripModal() {
+            document.getElementById('tripModalOverlay').classList.remove('open');
+            editingTripId = null;
+        }
+
+        async function saveTripModal() {
+            const name = document.getElementById('tName').value.trim();
+            const currency = document.getElementById('tCurrency').value;
+            if(!name) { toast('Poné un nombre para el viaje.', 'error'); return; }
+            let id = editingTripId;
+            if(id) {
+                rememberTrip(id);
+                const trip = state.trips.find(t => t.id === id);
+                trip.name = name;
+                trip.currency = currency;
+            } else {
+                id = 'wl_' + Date.now();
+                state.trips.push({ id, name, currency });
+            }
+            closeTripModal();
+            await save();
+            changeTrip(id);
+        }
+
+        async function deleteTrip() {
+            const trip = getTrip(editingTripId);
+            if(!trip) return;
+            const count = state.items.filter(i => i.tripId === trip.id).length;
+            if(!confirm(`¿Borrar el viaje "${trip.name}"?` + (count ? `\nSus ${count} artículos no se borran: pasan a "Sin viaje".` : ''))) return;
+            state.items.forEach(i => { if(i.tripId === trip.id) i.tripId = ''; });
+            state.trips = state.trips.filter(t => t.id !== trip.id);
+            closeTripModal();
+            await save();
+            changeTrip('all');
+        }
 
         function escapeHtml(str) {
             if (str === undefined || str === null) return '';
@@ -512,37 +710,39 @@
             return palettes[Math.abs(hash) % palettes.length];
         }
 
-        let pushDebounceTimer = null;
-        let hasUnsyncedChanges = false;
-        let lastKnownCloudUpdatedAt = 0;
+        // --- Sincronización ---
+        // "Pendiente de subir" se guarda por usuario en el dispositivo: sobrevive a cambiar de usuario o cerrar la app.
+        const pushTimers = {};
+        // Versión de la nube sobre la que se está trabajando. Si la nube tiene otra y hay cambios propios, se pregunta.
+        function getBase(user) { return parseInt(localStorage.getItem(`wishlist_base_${user}`)) || 0; }
+        function setBase(user, at) { localStorage.setItem(`wishlist_base_${user}`, at); }
         let lastSyncHadError = false;
 
-        /* 📡 LOGICA ATOMICA OFFLINE-FIRST ASINCRO CON VERIFICACIÓN DE MARCA DE TIEMPO v8.2 */
+        function isDirty(user) { return localStorage.getItem(`wishlist_dirty_${user}`) === '1'; }
+        function setDirty(user, dirty) {
+            if(dirty) localStorage.setItem(`wishlist_dirty_${user}`, '1');
+            else localStorage.removeItem(`wishlist_dirty_${user}`);
+        }
+
         async function save() {
-            state.updatedAt = Date.now(); 
-            localStorage.setItem(`wishlist_state_${currentUser}`, JSON.stringify(state));
+            state.updatedAt = Date.now();
+            storeState();
+            setDirty(currentUser, true);
             render();
-            hasUnsyncedChanges = true;
-            updateSyncStatus();
             scheduleCloudPush();
         }
 
-        function scheduleCloudPush() {
-            clearTimeout(pushDebounceTimer);
-            const userAtSchedule = currentUser;
-            pushDebounceTimer = setTimeout(async () => {
-                if(userAtSchedule !== currentUser) return; // el usuario cambió antes de que dispare el push
-                const result = await autoPushToCloud();
-                if(result.ok) {
-                    hasUnsyncedChanges = false;
-                    lastSyncHadError = false;
-                } else if(result.conflict) {
-                    toast('⚠️ Hay cambios más nuevos en la nube. Tocá 🔄 para traerlos antes de seguir editando.', 'error', 5000);
-                } else if(!result.noCreds) {
-                    lastSyncHadError = true;
+        function scheduleCloudPush(user = currentUser, delay = 1500) {
+            clearTimeout(pushTimers[user]);
+            pushTimers[user] = setTimeout(async () => {
+                const result = await autoPushToCloud(user);
+                if(result.conflict) {
+                    toast('⚠️ Hay cambios más nuevos en la nube. Tocá 🔄 para elegir con cuál te quedás.', 'error', 5000);
+                } else {
+                    lastSyncHadError = !result.ok && !result.noCreds && !result.offline;
                 }
                 updateSyncStatus();
-            }, 1500);
+            }, delay);
         }
 
         function updateSyncStatus() {
@@ -550,13 +750,13 @@
             if(!dot) return;
             const creds = getSyncCredentials();
             dot.classList.remove('dot-synced', 'dot-pending', 'dot-error', 'dot-nocreds');
-            if(!creds.token) {
+            if(!creds.token || !creds.gistId) {
                 dot.classList.add('dot-nocreds');
                 dot.title = 'Sin credenciales configuradas';
             } else if(lastSyncHadError) {
                 dot.classList.add('dot-error');
                 dot.title = 'Error en la última sincronización';
-            } else if(hasUnsyncedChanges) {
+            } else if(isDirty(currentUser)) {
                 dot.classList.add('dot-pending');
                 dot.title = 'Cambios pendientes de subir';
             } else {
@@ -566,22 +766,16 @@
         }
 
         async function switchUser(user) {
+            if(user === currentUser) return;
+            if(isDirty(currentUser)) scheduleCloudPush(currentUser, 0); // lo pendiente se sube igual
             currentUser = user;
             localStorage.setItem('wishlist_current_user', currentUser);
-            
-            state = JSON.parse(localStorage.getItem(`wishlist_state_${currentUser}`)) || {
-                updatedAt: 0,
-                rates: state.rates, 
-                ratesUpdatedAt: state.ratesUpdatedAt,
-                items: []
-            };
-            if(!state.updatedAt) state.updatedAt = 0;
-            hasUnsyncedChanges = false;
+            state = loadState(currentUser, state.rates, state.ratesUpdatedAt);
+            activeTrip = localStorage.getItem(`wishlist_trip_${currentUser}`) || 'all';
             lastSyncHadError = false;
-            lastKnownCloudUpdatedAt = 0;
-            
-            updateUserSelectorUI();
+
             render();
+            changeTrip(activeTrip);
             await autoPullFromCloud();
         }
 
@@ -654,7 +848,7 @@
                 if(blueData && blueData.venta) state.rates.ars = blueData.venta;
 
                 state.ratesUpdatedAt = new Date().toISOString();
-                localStorage.setItem(`wishlist_state_${currentUser}`, JSON.stringify(state));
+                storeState();
                 clearConverterExcept(null);
                 renderRatesInfo();
                 render();
@@ -674,29 +868,52 @@
             try { return new URL(fallbackUrl).hostname.replace('www.', ''); } catch(e) { return ''; }
         }
 
-        function extractPrice(text) {
-            const patterns = [
-                /(?:CLP|\$)\s?([\d]{1,3}(?:[.,]\d{3})+)(?!\d)/,
-                /(?:R\$)\s?([\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/,
-                /(?:USD|U\$S|US\$)\s?([\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?)/,
-                /\$\s?([\d]{1,3}(?:[.,]\d{2,3})*)/
-            ];
-            for(const p of patterns) {
-                const m = text.match(p);
-                if(m) {
-                    let raw = m[1].replace(/\./g, '').replace(',', '.');
-                    const val = parseFloat(raw);
-                    if(!isNaN(val) && val > 0) return val;
-                }
-            }
-            return null;
+        // Interpreta separadores: con los dos, el último es el decimal; con uno solo, 3 dígitos detrás = miles.
+        function parseAmount(raw) {
+            const lastSep = Math.max(raw.lastIndexOf('.'), raw.lastIndexOf(','));
+            if(lastSep === -1) return parseFloat(raw);
+            const mixed = raw.includes('.') && raw.includes(',');
+            const isThousands = !mixed && raw.length - lastSep - 1 === 3;
+            if(isThousands) return parseFloat(raw.replace(/[.,]/g, ''));
+            return parseFloat(raw.slice(0, lastSep).replace(/[.,]/g, '') + '.' + raw.slice(lastSep + 1));
         }
 
-        function detectCurrency(text, url) {
-            if(url.includes('.cl') || /\bCLP\b/i.test(text)) return 'CLP';
-            if(/\bR\$|BRL\b/i.test(text) || url.includes('.com.br')) return 'BRL';
-            if(url.includes('.ar') || /\bARS\b/i.test(text)) return 'ARS';
-            return 'CLP';
+        // Devuelve { price, currency } a partir del texto de la tienda.
+        function extractPrice(text, url, fallbackCurrency) {
+            const amount = '(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})?)(?![\\d])';
+            const site = siteCurrency(url);
+            const found = [];
+            const re = new RegExp('(US\\$|U\\$S|USD|R\\$|BRL|CLP|ARS|\\$)\\s?\\$?\\s?' + amount, 'g');
+            for(const m of text.matchAll(re)) {
+                const price = parseAmount(m[2]);
+                if(!(price > 0)) continue;
+                const currency = { 'US$': 'USD', 'U$S': 'USD', 'R$': 'BRL', '$': null }[m[1]];
+                found.push({ price, raw: m[2], currency: currency === undefined ? m[1] : currency });
+            }
+            const code = (text.match(/\b(CLP|BRL|ARS|USD)\b/) || [])[1];
+            const assumed = site || (found.find(f => f.currency) || {}).currency || code || fallbackCurrency;
+            // En pesos chilenos/argentinos se prioriza un monto con miles ("$ 49.990"), que evita cuotas y envíos sueltos.
+            const usable = found.filter(f => (f.currency || assumed) === assumed);
+            const best = (['CLP', 'ARS'].includes(assumed) && usable.find(f => f.price >= 1000 && /[.,]\d{3}/.test(f.raw))) || usable.find(f => f.currency) || usable[0] || found[0];
+            if(!best) return { price: null, currency: assumed };
+
+            let currency = best.currency || assumed;
+            // Un "$ 49.99" con centavos no puede ser CLP: si la tienda no dice la moneda, es dólar.
+            if(currency === 'CLP' && !site && !best.currency && best.price % 1 !== 0) currency = 'USD';
+            return { price: best.price, currency };
+        }
+
+        // Moneda según la tienda: dominio del país, carpeta del país (/cl/, /es-cl/) o tiendas de EE.UU.
+        function siteCurrency(url) {
+            let u;
+            try { u = new URL(url); } catch(e) { return null; }
+            const byCountry = { cl: 'CLP', br: 'BRL', ar: 'ARS' };
+            const tld = u.hostname.split('.').pop();
+            if(byCountry[tld]) return byCountry[tld];
+            const folder = u.pathname.toLowerCase().match(/^\/(?:[a-z]+[-_])?(cl|br|ar)(?:\/|$)/);
+            if(folder) return byCountry[folder[1]];
+            if(/(^|\.)(amazon|ebay|walmart|bestbuy|target|macys)\.com$/.test(u.hostname)) return 'USD';
+            return null;
         }
 
         // El proxy r.jina.ai devuelve HTTP 200 aunque el sitio de destino lo haya bloqueado:
@@ -746,8 +963,7 @@
                 const text = await res.text();
 
                 const title = extractTitle(text, url);
-                const price = extractPrice(text);
-                const currency = detectCurrency(text, url);
+                const { price, currency } = extractPrice(text, url, document.getElementById('currency').value);
 
                 titleInput.placeholder = 'Ej: Zapatillas Adidas Samba, Cartera...';
                 priceInput.placeholder = 'Monto sin puntos';
@@ -799,7 +1015,9 @@
                 return;
             }
 
-            state.items.unshift({ title, price, currency, category, shop, link, bought: false, addedAt: Date.now() });
+            const tripId = document.getElementById('itemTrip').value;
+            if(tripId) rememberTrip(tripId);
+            state.items.unshift({ tripId, title, price, currency, category, shop, link, bought: false, addedAt: Date.now() });
             await save();
 
             document.getElementById('title').value = '';
@@ -832,6 +1050,7 @@
             const item = state.items[index];
             if(!item) return;
             editingItemIndex = index;
+            document.getElementById('eTrip').value = tripOf(item);
             document.getElementById('eTitle').value = item.title;
             document.getElementById('ePrice').value = item.price;
             document.getElementById('eCurrency').value = item.currency;
@@ -858,6 +1077,8 @@
                 return;
             }
 
+            item.tripId = document.getElementById('eTrip').value;
+            if(item.tripId) rememberTrip(item.tripId);
             item.title = title;
             item.price = price;
             item.currency = document.getElementById('eCurrency').value;
@@ -885,6 +1106,7 @@
             let text = `🛍️ *Wishlist Maker* — _Compartido por ${currentUser}_\n\n`;
             text += `*Producto:* ${item.title}\n`;
             text += `*Tienda:* ${item.shop}\n`;
+            if(tripOf(item)) text += `*Viaje:* ${getTrip(item.tripId).name}\n`;
             text += `*Precio:* ${originalPriceFormatted} (~ $${arsBluePrice.toLocaleString('es-AR')} ARS Blue)\n`;
             
             if(item.link) {
@@ -919,18 +1141,19 @@
         function populateCategoryFilter() {
             const select = document.getElementById('filterCategory');
             const currentVal = select.value;
-            const categories = [...new Set(state.items.map(i => i.category))].sort((a, b) => a.localeCompare(b));
+            const categories = [...new Set(itemsInView().map(i => i.category))].sort((a, b) => a.localeCompare(b));
             select.innerHTML = '<option value="">Todas las categorías</option>' + categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
             if(categories.includes(currentVal)) select.value = currentVal;
             
             const datalist = document.getElementById('categorySuggestions');
-            datalist.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+            const known = ['Ropa', 'Carteras', 'Accesorios', 'Zapatillas', 'Electrónica', 'Mochilas', 'Valija', 'Perfume'];
+            datalist.innerHTML = [...new Set([...state.items.map(i => i.category), ...known])].map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
         }
 
         function populateShopFilter() {
             const select = document.getElementById('filterShop');
             const currentVal = select.value;
-            const shops = [...new Set(state.items.map(i => i.shop))].sort((a, b) => a.localeCompare(b));
+            const shops = [...new Set(itemsInView().map(i => i.shop))].sort((a, b) => a.localeCompare(b));
             select.innerHTML = '<option value="">Todas las tiendas</option>' + shops.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
             if(shops.includes(currentVal)) select.value = currentVal;
         }
@@ -954,129 +1177,227 @@
         }
 
         function getSyncCredentials() {
-            let token = localStorage.getItem('wishlist_gh_token');
-            let gistId = localStorage.getItem('wishlist_gh_gist');
-            if (!gistId || gistId.trim() === '') {
-                gistId = '206145949f30bf9663b1f7ba2ed4573a';
-                localStorage.setItem('wishlist_gh_gist', gistId);
-            }
-            return { token, gistId };
+            return {
+                token: localStorage.getItem('wishlist_gh_token') || '',
+                gistId: (localStorage.getItem('wishlist_gh_gist') || '').trim()
+            };
+        }
+
+        const GIST_API = 'https://api.github.com/gists';
+
+        function ghHeaders(token) {
+            return { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' };
+        }
+
+        async function fetchGist(creds) {
+            const res = await fetch(`${GIST_API}/${creds.gistId}?_cb=${Date.now()}`, { headers: { 'Authorization': `token ${creds.token}` } });
+            if(!res.ok) throw new Error(res.status === 404 ? 'no existe ese Gist, reconfigurá las credenciales' : `HTTP ${res.status}`);
+            return res.json();
+        }
+
+        // La API de GitHub corta los archivos de más de 1 MB: en ese caso hay que bajar el contenido completo de raw_url.
+        async function readGistFile(gistData, fileName) {
+            const file = gistData.files && gistData.files[fileName];
+            if(!file) return null;
+            if(!file.truncated) return file.content;
+            const res = await fetch(file.raw_url);
+            if(!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+        }
+
+        // Las operaciones con la nube van de a una, en orden.
+        let syncQueue = Promise.resolve();
+        function enqueueSync(task) {
+            const run = syncQueue.then(async () => {
+                const btn = document.getElementById('btnCloudSync');
+                if(btn) btn.classList.add('spinning');
+                try {
+                    return await task();
+                } catch(e) {
+                    return { ok: false, error: e.message, offline: !navigator.onLine };
+                } finally {
+                    if(btn) btn.classList.remove('spinning');
+                }
+            });
+            syncQueue = run.catch(() => {});
+            return run;
         }
 
         async function forceSetupCredentials() {
             const current = getSyncCredentials();
             const token = prompt("Pegá tu GitHub Personal Access Token (con permiso 'gist'):", current.token || '');
             if (token === null) return;
-            const gistId = prompt("Pegá el ID del Gist a usar para sincronizar:", current.gistId || '');
-            if (gistId === null) return;
-            if (!token.trim() || !gistId.trim()) {
-                toast('Token y Gist ID son obligatorios para sincronizar.', 'error');
-                return;
+            if (!token.trim()) { toast('El token es obligatorio para sincronizar.', 'error'); return; }
+            const typed = prompt("Pegá el ID del Gist para sincronizar.\nSi todavía no tenés uno, dejalo vacío y se crea solo:", current.gistId);
+            if (typed === null) return;
+            let gistId = typed.trim();
+            if (!gistId) {
+                try {
+                    const res = await fetch(GIST_API, {
+                        method: 'POST',
+                        headers: ghHeaders(token.trim()),
+                        body: JSON.stringify({ description: 'Datos de mis apps', public: false, files: { 'leeme.txt': { content: 'Datos sincronizados de mis apps. No compartir este ID.' } } })
+                    });
+                    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+                    gistId = (await res.json()).id;
+                    prompt('Gist creado. Copiá este ID para usarlo en tus otros dispositivos (no lo compartas):', gistId);
+                } catch(e) {
+                    toast(`❌ No se pudo crear el Gist (${e.message}).`, 'error', 5000);
+                    return;
+                }
             }
             localStorage.setItem('wishlist_gh_token', token.trim());
-            localStorage.setItem('wishlist_gh_gist', gistId.trim());
+            localStorage.setItem('wishlist_gh_gist', gistId);
+            lastSyncHadError = false;
             toast('🔐 Credenciales guardadas. Sincronizando...', 'info');
             await manualSync();
         }
 
-        /* 📡 LOGICA DE RESOLUCIÓN POR COMPARACIÓN DE TIMESTAMP v8.2 */
-        // Devuelve { ok, adopted, error } — adopted=true si se pisó el estado local con el de la nube
-        async function autoPullFromCloud(isForcedManual = false) {
-            const creds = getSyncCredentials();
-            if(!creds.token || !creds.gistId) return { ok: false, noCreds: true };
+        // Copia todos los archivos del Gist actual a uno nuevo, comprueba la copia y recién ahí ofrece borrar el viejo.
+        async function migrateGist() {
+            const old = getSyncCredentials();
+            if(!old.token || !old.gistId) { await forceSetupCredentials(); return; }
+            if(isDirty(currentUser)) {
+                await manualSync();
+                if(isDirty(currentUser)) { toast('Primero hay que subir tus cambios pendientes.', 'error'); return; }
+            }
 
-            const syncUser = currentUser; 
-            const syncBtn = document.getElementById('btnCloudSync');
-            if(syncBtn) syncBtn.classList.add('spinning');
+            let newId = '';
+            const result = await enqueueSync(async () => {
+                const gist = await fetchGist(old);
+                const names = Object.keys(gist.files);
+                if(!confirm(`Se va a crear un Gist nuevo con una copia de estos archivos:\n\n${names.join('\n')}\n\n¿Seguimos?`)) return { ok: false, cancelled: true };
 
-            const fileName = `wishlist_${currentUser.toLowerCase()}.json`;
+                const contents = {};
+                for(const n of names) contents[n] = await readGistFile(gist, n);
+                const files = {};
+                names.forEach(n => { if(contents[n]) files[n] = { content: contents[n] }; }); // GitHub no acepta archivos vacíos
 
-            try {
-                const res = await fetch(`https://api.github.com/gists/${creds.gistId}?_cb=${Date.now()}`, {
-                    headers: { 'Authorization': `token ${creds.token}` }
+                const res = await fetch(GIST_API, {
+                    method: 'POST',
+                    headers: ghHeaders(old.token),
+                    body: JSON.stringify({ description: 'Datos de mis apps', public: false, files })
                 });
-                if(!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+                if(!res.ok) throw new Error(`HTTP ${res.status}`);
+                newId = (await res.json()).id;
 
-                const gistData = await res.json();
-                if(!gistData.files || !gistData.files[fileName]) return { ok: true, adopted: false };
-
-                const cloudContent = JSON.parse(gistData.files[fileName].content);
-                const cloudUpdatedAt = cloudContent.updatedAt || 0;
-
-                if (syncUser !== currentUser) return { ok: true, adopted: false }; // el usuario cambió mientras esperábamos la respuesta
-
-                lastKnownCloudUpdatedAt = Math.max(lastKnownCloudUpdatedAt, cloudUpdatedAt);
-
-                // Un sync manual NUNCA debe pisar cambios locales más recientes todavía no subidos:
-                // solo se adopta la nube si es realmente más nueva que lo local.
-                if (cloudUpdatedAt > state.updatedAt) {
-                    state = cloudContent;
-                    localStorage.setItem(`wishlist_state_${currentUser}`, JSON.stringify(state));
-                    hasUnsyncedChanges = false;
-                    render();
-                    return { ok: true, adopted: true };
+                const copy = await fetchGist({ token: old.token, gistId: newId });
+                for(const n of Object.keys(files)) {
+                    if(await readGistFile(copy, n) !== contents[n]) throw new Error(`la copia de ${n} no coincide`);
                 }
-                return { ok: true, adopted: false };
+                localStorage.setItem('wishlist_gh_gist', newId);
+                lastSyncHadError = false;
+                return { ok: true };
+            });
+            if(result.cancelled) return;
+            if(!result.ok) {
+                toast(`❌ No se pudo mover (${result.error}). Seguís usando el Gist de siempre.`, 'error', 6000);
+                return;
+            }
+
+            await autoPullFromCloud();
+            prompt('✅ Copia hecha y verificada.\nCopiá este ID: hay que pegarlo en cada app y en cada dispositivo que sincronice (⚙️ Reconfigurar credenciales). No lo compartas.', newId);
+
+            if(!confirm('¿Borrar ahora el Gist viejo? No se puede deshacer.\n\nAceptá solo si ya guardaste el ID nuevo y los demás dispositivos no tienen cambios sin subir. Las apps que sigan con el ID viejo dejan de sincronizar hasta que les pegues el nuevo.')) {
+                toast('El Gist viejo sigue existiendo. Borralo desde gist.github.com cuando termines.', 'info', 7000);
+                return;
+            }
+            try {
+                const res = await fetch(`${GIST_API}/${old.gistId}`, { method: 'DELETE', headers: { 'Authorization': `token ${old.token}` } });
+                if(!res.ok) throw new Error(`HTTP ${res.status}`);
+                toast('🔐 Listo: Gist viejo borrado.', 'success', 5000);
             } catch(e) {
-                console.log("Descarga contenida amortiguada.");
-                return { ok: false, error: e.message };
-            } finally {
-                if(syncBtn) syncBtn.classList.remove('spinning');
-                updateSyncStatus();
+                toast(`❌ No se pudo borrar el Gist viejo (${e.message}). Borralo desde gist.github.com.`, 'error', 7000);
             }
         }
 
-        async function autoPushToCloud(bypassLock = false, skipConflictCheck = false) {
-            if(isSyncingLock && !bypassLock) return { ok: false };
-            const creds = getSyncCredentials();
-            if(!creds.token || !creds.gistId) return { ok: false, noCreds: true };
-
-            isSyncingLock = true;
-            const syncBtn = document.getElementById('btnCloudSync');
-            if(syncBtn) syncBtn.classList.add('spinning');
-
-            const fileName = `wishlist_${currentUser.toLowerCase()}.json`;
-
+        // Nombres y fechas de los viajes de TripPulse. Si falla, quedan los últimos conocidos.
+        async function refreshExtTrips(gistData) {
             try {
-                // Chequeo de conflicto: si alguien (vos desde otro dispositivo, o Bere/Mariano) pusheó
-                // algo que todavía no vimos, no lo pisamos a ciegas.
-                if(!skipConflictCheck) {
-                    try {
-                        const checkRes = await fetch(`https://api.github.com/gists/${creds.gistId}?_cb=${Date.now()}`, {
-                            headers: { 'Authorization': `token ${creds.token}` }
-                        });
-                        if(checkRes.ok) {
-                            const checkData = await checkRes.json();
-                            if(checkData.files && checkData.files[fileName]) {
-                                const cloudNow = JSON.parse(checkData.files[fileName].content);
-                                const cloudNowUpdatedAt = cloudNow.updatedAt || 0;
-                                if(cloudNowUpdatedAt > lastKnownCloudUpdatedAt && cloudNowUpdatedAt !== state.updatedAt) {
-                                    return { ok: false, conflict: true };
-                                }
-                            }
+                const raw = await readGistFile(gistData, 'travel_timeline.json');
+                if(!raw) return;
+                extTrips = (JSON.parse(raw).trips || []).map(t => ({
+                    id: t.id,
+                    name: t.name,
+                    start: (t.milestones || []).map(m => m.date).filter(Boolean).sort()[0] || ''
+                }));
+                localStorage.setItem('wishlist_ext_trips', JSON.stringify(extTrips));
+            } catch(e) { console.error(e); }
+        }
+
+        // Devuelve { ok, adopted, conflict, error }. adopted = se cargó la versión de la nube.
+        function autoPullFromCloud(isManual = false) {
+            const user = currentUser;
+            return enqueueSync(async () => {
+                const creds = getSyncCredentials();
+                if(!creds.token || !creds.gistId) return { ok: false, noCreds: true };
+
+                const gistData = await fetchGist(creds);
+                await refreshExtTrips(gistData);
+                const raw = await readGistFile(gistData, `wishlist_${user.toLowerCase()}.json`);
+                if(user !== currentUser) return { ok: true, adopted: false }; // cambió el usuario mientras esperábamos
+
+                const cloud = raw ? JSON.parse(raw) : null;
+                const cloudAt = cloud ? (cloud.updatedAt || 0) : 0;
+
+                if(cloud && cloudAt !== state.updatedAt && (cloudAt !== getBase(user) || !isDirty(user))) {
+                    // Local más nuevo sin marca de pendiente: quedó de la versión anterior de la app.
+                    if(state.updatedAt > cloudAt) setDirty(user, true);
+                    if(isDirty(user)) {
+                        if(!isManual) return { ok: true, conflict: true };
+                        if(!confirm(`Hay cambios en la nube y también cambios sin subir en este dispositivo.\n\nNube: ${(cloud.items || []).length} artículos · Este dispositivo: ${state.items.length}\n\nAceptar: me quedo con los de la nube.\nCancelar: me quedo con los de este dispositivo.`)) {
+                            setBase(user, cloudAt);
+                            state.updatedAt = Date.now();
+                            storeState();
+                            return { ok: true, adopted: false };
                         }
-                    } catch(e) { /* si falla el chequeo, intentamos subir igual */ }
+                    }
+                    setBase(user, cloudAt);
+                    state = normalizeState(cloud);
+                    storeState();
+                    setDirty(user, false);
+                    return { ok: true, adopted: true };
                 }
 
-                const filePayload = {};
-                filePayload[fileName] = { content: JSON.stringify(state, null, 2) };
+                if(cloud) setBase(user, cloudAt);
+                if(cloud && cloudAt === state.updatedAt) setDirty(user, false);
+                if(!cloud && state.items.length > 0) setDirty(user, true); // Gist nuevo, todavía sin este archivo
+                return { ok: true, adopted: false };
+            }).then(result => {
+                if(user !== currentUser) return result;
+                if(result.ok) lastSyncHadError = false;
+                render();
+                if(!isManual && result.conflict) toast('⚠️ La nube y este dispositivo tienen cambios distintos. Tocá 🔄 para elegir.', 'error', 5000);
+                if(!isManual && result.ok && !result.conflict && isDirty(user)) scheduleCloudPush(user);
+                return result;
+            });
+        }
 
-                const res = await fetch(`https://api.github.com/gists/${creds.gistId}`, {
+        function autoPushToCloud(user = currentUser) {
+            return enqueueSync(async () => {
+                const creds = getSyncCredentials();
+                if(!creds.token || !creds.gistId) return { ok: false, noCreds: true };
+
+                const fileName = `wishlist_${user.toLowerCase()}.json`;
+                const getLocal = () => user === currentUser ? state : loadState(user);
+
+                // Si no se puede leer la nube, no se sube: mejor reintentar que pisar algo que no vimos.
+                const raw = await readGistFile(await fetchGist(creds), fileName);
+                const cloudAt = raw ? (JSON.parse(raw).updatedAt || 0) : 0;
+                const local = getLocal();
+                if(raw && cloudAt !== getBase(user) && cloudAt !== local.updatedAt) return { ok: false, conflict: true };
+
+                const sentAt = local.updatedAt;
+                const res = await fetch(`${GIST_API}/${creds.gistId}`, {
                     method: 'PATCH',
-                    headers: { 'Authorization': `token ${creds.token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ files: filePayload })
+                    headers: ghHeaders(creds.token),
+                    body: JSON.stringify({ files: { [fileName]: { content: JSON.stringify(local, null, 2) } } })
                 });
                 if(!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-                lastKnownCloudUpdatedAt = state.updatedAt;
+                setBase(user, sentAt);
+                if(getLocal().updatedAt === sentAt) setDirty(user, false); // si editaste mientras subía, sigue pendiente
                 return { ok: true };
-            } catch(e) {
-                console.log("Escritura contenida amortiguada.");
-                return { ok: false, error: e.message };
-            } finally {
-                isSyncingLock = false;
-                if(syncBtn) syncBtn.classList.remove('spinning');
-                updateSyncStatus();
-            }
+            });
         }
 
         async function manualSync() {
@@ -1085,27 +1406,27 @@
                 await forceSetupCredentials();
                 return;
             }
-            clearTimeout(pushDebounceTimer);
+            clearTimeout(pushTimers[currentUser]);
             const pullResult = await autoPullFromCloud(true);
             if(!pullResult.ok) {
                 lastSyncHadError = true;
                 updateSyncStatus();
-                toast(`❌ No se pudo sincronizar (falló la descarga: ${pullResult.error || 'error de red'}).`, 'error');
+                toast(`❌ No se pudo sincronizar (${pullResult.error || 'error de red'}).`, 'error', 5000);
                 return;
             }
             if(pullResult.adopted) {
-                lastSyncHadError = false;
-                toast('☁️ Se encontró una versión más reciente en la nube y se cargó localmente.', 'info', 4000);
+                toast('☁️ Se cargó la versión más reciente de la nube.', 'info', 4000);
                 return;
             }
-            const pushResult = await autoPushToCloud(true, true);
-            if(!pushResult.ok) {
-                lastSyncHadError = true;
-                updateSyncStatus();
-                toast(`❌ No se pudo subir tu wishlist a la nube (${pushResult.error || 'error de red'}).`, 'error');
-                return;
+            if(isDirty(currentUser)) {
+                const pushResult = await autoPushToCloud();
+                if(!pushResult.ok) {
+                    lastSyncHadError = true;
+                    updateSyncStatus();
+                    toast(`❌ No se pudo subir tu wishlist (${pushResult.error || 'cambió la nube, probá de nuevo'}).`, 'error', 5000);
+                    return;
+                }
             }
-            hasUnsyncedChanges = false;
             lastSyncHadError = false;
             updateSyncStatus();
             toast('🛍️ Wishlist sincronizada con éxito.', 'success');
@@ -1165,10 +1486,9 @@
                 const text = await file.text();
                 const parsed = JSON.parse(text);
                 if(!parsed || !Array.isArray(parsed.items)) throw new Error('Formato inválido');
-                state = { updatedAt: Date.now(), rates: parsed.rates || state.rates, ratesUpdatedAt: parsed.ratesUpdatedAt || state.ratesUpdatedAt, items: parsed.items };
-                localStorage.setItem(`wishlist_state_${currentUser}`, JSON.stringify(state));
-                render();
-                toast('✅ Backup restaurado localmente. Tocá 🔄 para subirlo a la nube.', 'success', 4500);
+                state = normalizeState({ schema: parsed.schema, trips: parsed.trips, rates: parsed.rates || state.rates, ratesUpdatedAt: parsed.ratesUpdatedAt || state.ratesUpdatedAt, items: parsed.items });
+                await save();
+                toast('✅ Backup restaurado.', 'success', 4500);
             } catch(e) {
                 toast('❌ El archivo no es un backup válido de Wishlist Maker.', 'error');
             } finally {
@@ -1177,6 +1497,7 @@
         }
 
         function render() {
+            renderTrips();
             renderRatesInfo();
             populateCategoryFilter();
             populateShopFilter();
@@ -1184,6 +1505,7 @@
             updateStorageBar();
             updateSyncStatus();
 
+            const viewItems = itemsInView();
             const statusFilter = document.getElementById('filterStatus').value;
             const categoryFilter = document.getElementById('filterCategory').value;
             const shopFilter = document.getElementById('filterShop').value;
@@ -1192,7 +1514,7 @@
 
             const isAnyFilterActive = !!(statusFilter || categoryFilter || shopFilter || searchTerm);
 
-            let filteredItems = state.items.filter(item => {
+            let filteredItems = viewItems.filter(item => {
                 if(statusFilter === 'pending' && item.bought) return false;
                 if(statusFilter === 'bought' && !item.bought) return false;
                 if(categoryFilter && item.category !== categoryFilter) return false;
@@ -1204,9 +1526,9 @@
             if(sortBy === 'price_asc') filteredItems.sort((a, b) => usdValueOf(a) - usdValueOf(b));
             else if(sortBy === 'price_desc') filteredItems.sort((a, b) => usdValueOf(b) - usdValueOf(a));
 
-            document.getElementById('filterCount').textContent = isAnyFilterActive ? `${filteredItems.length} de ${state.items.length} artículos` : '';
+            document.getElementById('filterCount').textContent = isAnyFilterActive ? `${filteredItems.length} de ${viewItems.length} artículos` : '';
 
-            const itemsToSum = isAnyFilterActive ? filteredItems : state.items;
+            const itemsToSum = isAnyFilterActive ? filteredItems : viewItems;
 
             let totalPendingUsd = 0;
             let totalBoughtUsd = 0;
@@ -1223,13 +1545,13 @@
             if(isAnyFilterActive) summaryEl.classList.add('is-filtered');
             else summaryEl.classList.remove('is-filtered');
 
-            if(state.items.length === 0) {
-                summaryEl.innerHTML = `<div class="summary-row"><span class="count">Todavía no agregaste nada</span></div>`;
+            if(viewItems.length === 0) {
+                summaryEl.innerHTML = `<div class="summary-row"><span class="count">${activeTrip === 'all' ? 'Todavía no agregaste nada' : 'Todavía no agregaste nada en este viaje'}</span></div>`;
             } else {
                 summaryEl.innerHTML = `
                     <div class="summary-row">
                         <span class="count">
-                            ${isAnyFilterActive ? 'Filtrado (' + escapeHtml(categoryFilter || shopFilter || 'Búsqueda') + ')' : 'Wishlist'} (${pendingCount} p.)
+                            ${isAnyFilterActive ? 'Filtrado (' + escapeHtml(categoryFilter || shopFilter || 'Búsqueda') + ')' : escapeHtml(activeTrip === 'none' ? 'Sin viaje' : (getTrip(activeTrip) || { name: 'Wishlist' }).name)} (${pendingCount} p.)
                         </span>
                         <span class="total pending">U$S ${totalPendingUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
@@ -1243,7 +1565,7 @@
             const grid = document.getElementById('inventoryGrid');
             grid.innerHTML = '';
 
-            if(state.items.length === 0 || filteredItems.length === 0) {
+            if(viewItems.length === 0 || filteredItems.length === 0) {
                 grid.innerHTML = `<div class="empty-state">No hay artículos para mostrar.</div>`;
                 return;
             }
@@ -1287,6 +1609,8 @@
                         <span class="shop-info">📍 ${escapeHtml(item.shop)}</span>
                     </div>
 
+                    ${activeTrip === 'all' && tripOf(item) ? `<div class="trip-tag">✈️ ${escapeHtml(getTrip(item.tripId).name)}</div>` : ''}
+
                     <div class="other-currencies">${chips}</div>
 
                     <div class="actions">
@@ -1311,9 +1635,7 @@
         }
 
         window.onload = function() {
-            getSyncCredentials();
             render();
-            /* 🚀 SE PRE-CARGA EL REFRESH EN HILO SECUNDARIO PROTEGIENDO EL RENDER v8.2 */
             setTimeout(() => {
                 autoPullFromCloud().then(() => {
                     fetchLiveRates();
@@ -1328,6 +1650,9 @@
                 await autoPullFromCloud();
             }
         });
+        window.addEventListener('online', () => autoPullFromCloud());
+
+        if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     </script>
 </body>
 </html>
